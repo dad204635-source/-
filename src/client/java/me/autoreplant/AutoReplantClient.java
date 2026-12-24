@@ -8,6 +8,11 @@ import java.util.Map;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -47,8 +52,18 @@ public class AutoReplantClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Config.load();
+
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+            if (!Config.protect || !level.isClientSide()) return InteractionResult.PASS;
+            BlockState state = level.getBlockState(pos);
+            boolean young = (state.getBlock() instanceof CropBlock crop && !crop.isMaxAge(state))
+                    || (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) < 3);
+            return young ? InteractionResult.FAIL : InteractionResult.PASS;
+        });
+
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
-            if (SEEDS.containsKey(state.getBlock())) {
+            if (Config.replant && SEEDS.containsKey(state.getBlock())) {
                 tasks.add(new Task(pos.immutable(), state.getBlock()));
             }
         });
@@ -68,8 +83,8 @@ public class AutoReplantClient implements ClientModInitializer {
             Task task = it.next();
             task.age++;
 
-            if (task.age < 2) continue;          // даём серверу сломать блок
-            if (task.age > 40) {                 // 2 секунды и сдаёмся
+            if (task.age < Config.delay) continue;          // даём серверу сломать блок
+            if (!Config.replant || task.age > Config.delay + 40) {                 // 2 секунды и сдаёмся
                 it.remove();
                 continue;
             }
@@ -114,7 +129,7 @@ public class AutoReplantClient implements ClientModInitializer {
         client.gameMode.useItemOn(player, hand, hit);
         player.swing(hand);
 
-        inv.setSelectedSlot(oldSlot);
+        if (Config.returnSlot) inv.setSelectedSlot(oldSlot);
         return true;
     }
 }

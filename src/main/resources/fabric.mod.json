@@ -5,11 +5,22 @@
   "name": "Auto Replant",
   "description": "Сразу сажает посевы обратно после вскапывания.",
   "environment": "client",
-  "entrypoints": { "client": ["me.autoreplant.AutoReplantClient"] },
+  "entrypoints": {
+    "client": [
+      "me.autoreplant.AutoReplantClient",
+      "me.autoreplant.Extras"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.17.3",
     "minecraft": "1.21.10",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    {
+      "config": "autoreplant.client.mixins.json",
+      "environment": "client"
+    }
+  ]
 }
